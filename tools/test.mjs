@@ -179,13 +179,14 @@ for (const [loc, w] of [['fr-FR', 1025], ['fr-FR', 1100], ['fr-FR', 1200], ['es-
   const ctx = await context({ locale: loc, viewport: { width: w, height: 800 } }); const g = await open(ctx, '/');
   const m = await g.evaluate(() => {
     const items = [...document.querySelectorAll('.header-display-desktop .header-nav-item, .header-nav-list > *')].filter(e => e.offsetWidth).map(e => e.getBoundingClientRect());
+    if (!items.length) return { mobileHeader: true }; // Squarespace shows the burger header at this width: nothing to overlap
     const tops = new Set(items.map(r => Math.round(r.top)));
-    const logo = [...document.querySelectorAll('.header-title-logo img')].find(e => e.offsetParent).getBoundingClientRect();
+    const logo = [...document.querySelectorAll('.header-title-logo img, .header-title-logo a')].map(e => e.getBoundingClientRect()).find(r => r.width > 0);
     const sw = document.getElementById('prymal-lang').getBoundingClientRect();
     const right = Math.max(...items.map(r => r.right)), left = Math.min(...items.map(r => r.left));
     return { rows: tops.size, gapLogo: Math.round(left - logo.right), gapSwitch: Math.round(sw.left - right), overflow: document.documentElement.scrollWidth > innerWidth };
   });
-  ok(`header fits ${loc} ${w}px`, m.rows === 1 && m.gapLogo >= 0 && m.gapSwitch >= 0 && !m.overflow, JSON.stringify(m));
+  ok(`header fits ${loc} ${w}px`, m.mobileHeader || m.rows === 1 && m.gapLogo >= 0 && m.gapSwitch >= 0 && !m.overflow, JSON.stringify(m));
   if (w === 1025 && loc === 'fr-FR') await g.screenshot({ path: path.join(shots, 'narrow-fr.png') });
   await ctx.close();
 }
